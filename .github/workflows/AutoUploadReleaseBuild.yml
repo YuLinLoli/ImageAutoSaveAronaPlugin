@@ -14,15 +14,9 @@
 # 打开 crt-static，Linux 目标天然不走那一行——"要不要静态 C 运行库"由构建目标决定，不是全局开关。
 #
 # ── 为什么要把框架仓也签出来 ───────────────────────────────────────────────
-# 插件与框架唯一不同的一处，也是这份文件存在的核心理由：Cargo.toml 里
-# `arona = { package = "arona-rs", path = "../Arona-rs/crates/arona", ... }` 是**路径依赖**，
-# CI 上那个上一级目录本来不存在。两种省事的做法都不成立——
-#   · 换成 crates.io 版本：那是按发布快照编的，与宿主实际用的框架源码不是一个东西；
-#   · 换成 git 标签：标签落后于宿主构建所用的提交时，编出的动态库布局号对不上，装载当场被拒。
-# 所以这里把框架仓签出来放在插件的同级，路径依赖原样成立，目录形状和本机开发一模一样
-# （G:\rustprojects 下插件与 Arona-rs 并排）。宿主用哪份框架编的，就把那个 ref 填进
-# 仓库 Settings → Actions → Variables 的 `ARONA_REF`（分支名、标签或提交号都行）；
-# 不设就用 main——它与当前发版宿主同源（`PluginMeta.group_scoped` 与布局 10 都在上面）。
+# 本地与 CI 均通过相邻目录引用框架。推送版本标签时从插件的 Cargo.lock 读取
+# arona-rs 版本，检出对应框架标签，确保 Windows 和 Linux 的 ABI 来自同一份源码。
+# 手动构建可用仓库变量 ARONA_REF 指定联调分支，默认 main。
 #
 # 版本号以 Cargo.toml 为准：标签 vX.Y.Z 必须等于 [package] version，否则直接失败——
 # 插件上报给框架的版本取自 env!("CARGO_PKG_VERSION")，标签与它不一致就会出现
@@ -65,12 +59,23 @@ jobs:
         with:
           path: plugin
 
+      - name: 读取发布所用的框架版本
+        id: framework
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $lock = Get-Content -Raw -LiteralPath Cargo.lock
+          if ($lock -notmatch '(?m)^name = "arona-rs"\r?\nversion = "(\d+\.\d+\.\d+)"\r?$') {
+            throw 'Cargo.lock 中缺少 arona-rs 的发布版本'
+          }
+          "ref=v$($Matches[1])" >> $env:GITHUB_OUTPUT
+
       # 路径依赖的上一级：框架仓签到插件的同级目录，../Arona-rs/crates/arona 才解析得动
       - name: Checkout 框架（供路径依赖）
         uses: actions/checkout@v4
         with:
           repository: YuLinLoli/Arona-rs
-          ref: ${{ vars.ARONA_REF || 'main' }}
+          ref: ${{ steps.framework.outputs.ref || vars.ARONA_REF || 'main' }}
           path: Arona-rs
 
       # Linux 腿的一项外部前提，由 runner 现装；Windows 腿不需要（MSVC 工具链自带）。

@@ -2,7 +2,7 @@
 # 插件发布名。真正的插件 id 是 src/lib.rs 里 PluginMeta::new 的第一个参数
 # （"image-auto-save"），它决定 plugins/<id>/、config/<id>/arona.yml 与 data/<id>/ 的目录名。
 name = "image-auto-save-arona-plugin"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 license = "AGPL-3.0-only"
 description = "好友图片自动保存：按白名单收下好友私聊发来的图片落盘，并把图片连发送人一起预览给指定目标"
@@ -18,11 +18,8 @@ path = "src/lib.rs"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# 框架仓与本插件仓同在 G:\rustprojects 下，相对路径跟着仓库一起挪。
-# 发版时换成 git 标签或 crates.io（框架仓库 PLUGIN_DEVELOPMENT.md §15）：
-#   arona = { package = "arona-rs", git = "https://github.com/YuLinLoli/Arona-rs", tag = "v1.1.0", default-features = false }
-# default-features = false 是硬要求（§16）：gui 由宿主决定，插件带上会把 eframe/wgpu 整条链拖进 dll。
-arona = { package = "arona-rs", path = "../Arona-rs/crates/arona", version = "1.1.0", default-features = false }
+# 本地与发布构建共用相邻的框架源码。ABI 由框架导出，GUI 仅在宿主开启。
+arona = { package = "arona-rs", path = "../Arona-rs/crates/arona", version = "1.7.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 # get_image 动作的入参与返回：框架不 re-export serde_json，要自己带（§15）
 serde_json = "1"

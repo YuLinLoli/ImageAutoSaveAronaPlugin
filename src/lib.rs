@@ -333,7 +333,7 @@ mod tests {
     fn release_note_layout_matches_the_built_abi() {
         assert_eq!(
             arona::plugin::abi::ABI_LAYOUT,
-            10,
+            11,
             "框架抬了布局号，README 与本用例都要跟着改"
         );
         let readme = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md"))
